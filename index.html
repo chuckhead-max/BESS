@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BESS Lease Financial Model</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      min-height: 100vh;
+      padding: 32px 16px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #2d3748;
+      margin-bottom: 28px;
+      letter-spacing: -0.02em;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 24px;
+      max-width: 1100px;
+      margin: 0 auto;
+      align-items: start;
+    }
+
+    @media (max-width: 750px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.06);
+      padding: 24px;
+    }
+
+    .card h2 {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #718096;
+      margin-bottom: 20px;
+    }
+
+    /* --- Inputs --- */
+    .field { margin-bottom: 16px; }
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: #4a5568;
+      margin-bottom: 5px;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-prefix {
+      position: absolute;
+      left: 10px;
+      font-size: 0.9rem;
+      color: #718096;
+      pointer-events: none;
+    }
+
+    .input-suffix {
+      position: absolute;
+      right: 10px;
+      font-size: 0.9rem;
+      color: #718096;
+      pointer-events: none;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      padding: 8px 32px 8px 26px;
+      font-size: 0.95rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 7px;
+      outline: none;
+      transition: border-color 0.15s;
+      background: #f7fafc;
+      color: #2d3748;
+    }
+
+    input[type="number"]:focus {
+      border-color: #4299e1;
+      background: #fff;
+    }
+
+    .no-prefix input[type="number"] { padding-left: 10px; }
+    .no-suffix input[type="number"] { padding-right: 10px; }
+
+    .acreage-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .acreage-sum {
+      font-size: 0.78rem;
+      color: #e53e3e;
+      margin-top: 4px;
+      min-height: 16px;
+    }
+
+    /* --- Outputs --- */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .stat {
+      background: #ebf8ff;
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+
+    .stat.green { background: #f0fff4; }
+
+    .stat-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #4a5568;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #2b6cb0;
+    }
+
+    .stat.green .stat-value { color: #276749; }
+
+    .table-wrap {
+      overflow-y: auto;
+      max-height: 420px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+
+    thead th {
+      background: #edf2f7;
+      padding: 9px 14px;
+      text-align: left;
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #4a5568;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    tbody tr:nth-child(even) { background: #f7fafc; }
+
+    tbody td {
+      padding: 8px 14px;
+      color: #2d3748;
+      border-top: 1px solid #edf2f7;
+    }
+
+    tbody td:last-child {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      font-weight: 500;
+    }
+
+    tfoot td {
+      padding: 10px 14px;
+      font-weight: 700;
+      background: #ebf8ff;
+      border-top: 2px solid #bee3f8;
+      font-size: 0.9rem;
+    }
+
+    tfoot td:last-child {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      color: #2b6cb0;
+    }
+  </style>
+</head>
+<body>
+
+<h1>BESS Lease Financial Model</h1>
+
+<div class="layout">
+
+  <!-- Inputs -->
+  <div class="card">
+    <h2>Inputs</h2>
+
+    <div class="field">
+      <label>Total Acres</label>
+      <div class="input-wrap no-prefix no-suffix">
+        <input type="number" id="totalAcres" value="24" min="1" step="1" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Acreage Breakdown</label>
+      <div class="acreage-row">
+        <div>
+          <label style="font-size:0.78rem;color:#718096;">Oncor Acres</label>
+          <div class="input-wrap no-prefix no-suffix">
+            <input type="number" id="oncorAcres" value="9" min="0" step="1" />
+          </div>
+        </div>
+        <div>
+          <label style="font-size:0.78rem;color:#718096;">BESS Acres</label>
+          <div class="input-wrap no-prefix no-suffix">
+            <input type="number" id="bessAcres" value="15" min="0" step="1" />
+          </div>
+        </div>
+      </div>
+      <div class="acreage-sum" id="acreageWarning"></div>
+    </div>
+
+    <div class="field">
+      <label>Rent per Acre (Year 1)</label>
+      <div class="input-wrap">
+        <span class="input-prefix">$</span>
+        <input type="number" id="rentPerAcre" value="10000" min="0" step="100" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Annual Escalator</label>
+      <div class="input-wrap no-prefix">
+        <input type="number" id="escalator" value="2.5" min="0" step="0.1" style="padding-right:32px;padding-left:10px;" />
+        <span class="input-suffix">%</span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Lease Term (Years)</label>
+      <div class="input-wrap no-prefix no-suffix">
+        <input type="number" id="leaseTerm" value="40" min="1" step="1" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Oncor Sale Price per Acre</label>
+      <div class="input-wrap">
+        <span class="input-prefix">$</span>
+        <input type="number" id="oncorSalePrice" value="40000" min="0" step="1000" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Discount Rate (PV)</label>
+      <div class="input-wrap no-prefix">
+        <input type="number" id="discountRate" value="7" min="0" step="0.1" style="padding-right:32px;padding-left:10px;" />
+        <span class="input-suffix">%</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Outputs -->
+  <div class="card">
+    <h2>Results</h2>
+
+    <div class="summary-grid">
+      <div class="stat green">
+        <div class="stat-label">Total Rent Value</div>
+        <div class="stat-value" id="outTotalRent">—</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Oncor Land Sale</div>
+        <div class="stat-value" id="outOncorSale">—</div>
+      </div>
+      <div class="stat purple" style="grid-column: 1 / -1; background:#faf5ff;">
+        <div class="stat-label">Present Value of Rent</div>
+        <div class="stat-value" id="outPV" style="color:#553c9a;">—</div>
+      </div>
+      <div class="stat" style="grid-column: 1 / -1; background:#fffaf0;">
+        <div class="stat-label">Break-Even Rent/Acre — Oncor Sale vs. Leasing</div>
+        <div class="stat-value" id="outBreakEven" style="color:#c05621;">—</div>
+        <div style="font-size:0.75rem;color:#718096;margin-top:4px;">Selling to Oncor at <span id="beOncorSalePrice">—</span>/acre is equivalent to this rent if it was rented by Matrix instead</div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Year</th>
+            <th>Rate / Acre</th>
+            <th>Annual Rent</th>
+          </tr>
+        </thead>
+        <tbody id="rentTable"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2">Total</td>
+            <td id="footTotal">—</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  const fmt = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  const fmtDec = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  function calculate() {
+    const totalAcres    = parseFloat(document.getElementById("totalAcres").value)    || 0;
+    const oncorAcres    = parseFloat(document.getElementById("oncorAcres").value)    || 0;
+    const bessAcres     = parseFloat(document.getElementById("bessAcres").value)     || 0;
+    const rentPerAcre   = parseFloat(document.getElementById("rentPerAcre").value)   || 0;
+    const escalator     = parseFloat(document.getElementById("escalator").value)     || 0;
+    const leaseTerm     = parseInt(document.getElementById("leaseTerm").value)       || 0;
+    const oncorSalePrice = parseFloat(document.getElementById("oncorSalePrice").value) || 0;
+    const discountRate  = parseFloat(document.getElementById("discountRate").value)  || 0;
+
+    // Acreage validation
+    const warning = document.getElementById("acreageWarning");
+    if (Math.abs(oncorAcres + bessAcres - totalAcres) > 0.001) {
+      warning.textContent = `⚠ Oncor + BESS = ${oncorAcres + bessAcres}, but Total = ${totalAcres}`;
+    } else {
+      warning.textContent = "";
+    }
+
+    // Oncor sale
+    const oncorSale = oncorAcres * oncorSalePrice;
+    document.getElementById("outOncorSale").textContent = fmt(oncorSale);
+
+    // Rent table
+    const tbody = document.getElementById("rentTable");
+    tbody.innerHTML = "";
+    let totalRent = 0;
+    let presentValue = 0;
+    let rate = rentPerAcre;
+    const r = discountRate / 100;
+
+    for (let yr = 1; yr <= leaseTerm; yr++) {
+      const annualRent = rate * bessAcres;
+      totalRent += annualRent;
+      presentValue += annualRent / Math.pow(1 + r, yr);
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td>Year ${yr}</td><td>${fmtDec(rate)}</td><td>${fmt(annualRent)}</td>`;
+      tbody.appendChild(tr);
+
+      rate = rate * (1 + escalator / 100);
+    }
+
+    document.getElementById("outTotalRent").textContent = fmt(totalRent);
+    document.getElementById("footTotal").textContent = fmt(totalRent);
+    document.getElementById("outPV").textContent = fmt(presentValue);
+
+    // Break-even rent/acre: what Year 1 rent/acre makes PV of leasing Oncor acres = Oncor sale
+    // PV of growing annuity per acre = (1/(r-g)) * [1 - ((1+g)/(1+r))^n]
+    // breakEvenRent = oncorSalePrice / annuityFactor
+    document.getElementById("beOncorSalePrice").textContent = fmt(oncorSalePrice);
+    let breakEvenRent;
+    if (r === 0) {
+      breakEvenRent = oncorSalePrice / leaseTerm;
+    } else if (Math.abs(r - escalator / 100) < 1e-10) {
+      breakEvenRent = oncorSalePrice / (leaseTerm / (1 + r));
+    } else {
+      const g = escalator / 100;
+      const annuityFactor = (1 / (r - g)) * (1 - Math.pow((1 + g) / (1 + r), leaseTerm));
+      breakEvenRent = oncorSalePrice / annuityFactor;
+    }
+    document.getElementById("outBreakEven").textContent = fmtDec(breakEvenRent) + " / acre";
+  }
+
+  // Sync Oncor ↔ BESS acres to always sum to Total Acres
+  document.getElementById("oncorAcres").addEventListener("input", function () {
+    const total = parseFloat(document.getElementById("totalAcres").value) || 0;
+    const oncor = parseFloat(this.value) || 0;
+    document.getElementById("bessAcres").value = Math.max(0, total - oncor);
+    calculate();
+  });
+
+  document.getElementById("bessAcres").addEventListener("input", function () {
+    const total = parseFloat(document.getElementById("totalAcres").value) || 0;
+    const bess = parseFloat(this.value) || 0;
+    document.getElementById("oncorAcres").value = Math.max(0, total - bess);
+    calculate();
+  });
+
+  document.getElementById("totalAcres").addEventListener("input", function () {
+    const total = parseFloat(this.value) || 0;
+    const oncor = parseFloat(document.getElementById("oncorAcres").value) || 0;
+    document.getElementById("bessAcres").value = Math.max(0, total - oncor);
+    calculate();
+  });
+
+  // All other inputs just recalculate
+  ["rentPerAcre", "escalator", "leaseTerm", "oncorSalePrice", "discountRate"].forEach(id => {
+    document.getElementById(id).addEventListener("input", calculate);
+  });
+
+  // Initial render
+  calculate();
+</script>
+</body>
+</html>
